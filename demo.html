@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AnyLoc · Visual place recognition</title>
+<style>
+:root{--ink:#12212b;--slate:#566774;--border:#d9e1e4;--mint:#52f3bb;--green:#006954;--red:#b7331a;--paper:#f0f4f5;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.4 "Inter","Segoe UI",system-ui,sans-serif;background:var(--paper)}
+[hidden]{display:none!important}
+header{background:#101f29;color:white}
+.wrap,main{width:min(1380px,94%);margin:auto}
+.wrap,.bar,.tools,.brand,.row,.pair,.legend,.actions{display:flex;align-items:center;gap:12px}
+.wrap{min-height:65px;justify-content:space-between}
+.brand{font-size:24px;font-weight:750;letter-spacing:-.05em}
+.brand span{color:#b9c9d1;font-weight:400;font-size:14px;letter-spacing:.01em;border-left:1px solid #50616a;padding-left:15px;margin-left:4px}
+small,.mono,.tag{font:600 12px/1.35 var(--mono);letter-spacing:.05em;text-transform:uppercase}
+#status{color:var(--mint);display:flex;align-items:center;gap:10px}
+#status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.bar{justify-content:space-between;margin:21px 0 17px;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(24px,2.1vw,32px);letter-spacing:-.04em;line-height:1.25}h2{font-size:18px;letter-spacing:-.02em}
+.sub{font-size:14px;color:var(--slate);margin-top:4px}
+button,select{font:600 14px system-ui;padding:10px 15px;border:1px solid #c8d4d9;color:var(--ink);background:white;border-radius:7px;cursor:pointer}
+button:hover,select:hover{border-color:#098567}button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,select:focus-visible{outline:3px solid #17a57b}
+#capture,#lines[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.shell{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(265px,1fr);gap:16px}
+.card{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:0 2px 3px #152a3205}
+.pair{position:relative;gap:0;background:var(--ink)}
+.pair img{width:50%;display:block;aspect-ratio:16/9}
+#matches{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tag{position:absolute;left:14px;top:14px;font-size:11px;color:white;background:#0b1925dc;padding:6px 9px;border-radius:4px}
+#refTag{left:calc(50% + 14px)}.pair:after{content:"";width:2px;background:#fff9;position:absolute;left:50%;height:100%}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:17px 0}
+.stats>div{padding-left:clamp(12px,1.5vw,24px);border-left:1px solid var(--border)}
+.stats>div:first-child{border:0}.stats small{color:var(--slate);font-size:11px}.val{font-weight:670;font-size:clamp(19px,1.8vw,28px);letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.good{color:var(--green)}.miss{color:var(--red)}
+.route{background:#142936;position:relative;display:flex;flex-direction:column;color:white;padding:17px 18px 15px}
+.route .row,.rank .row{justify-content:space-between}.route small{color:#b6ccd7;font-size:11px}
+.grid{position:relative;flex:1;min-height:158px;margin:12px 0;background-size:24px 24px;background-image:linear-gradient(#ffffff0b 1px,transparent 1px),linear-gradient(90deg,#ffffff0b 1px,transparent 1px)}
+#map{position:absolute;inset:0;width:100%;height:100%}
+.legend{color:#dce9ee;justify-content:space-between;flex-wrap:wrap;font-size:12px;gap:5px}
+.legend b{color:var(--mint);margin-right:4px}#truth b{color:#ffbf62}
+.rank{padding:16px 20px 18px;margin-top:16px}.rank .row{margin-bottom:10px}
+#ranking{display:grid;grid-template-columns:145px repeat(5,minmax(0,1fr));gap:10px 13px;align-items:center}
+figure{position:relative;border:2px solid transparent;overflow:hidden;border-radius:7px;background:#eef2f4}
+figure.picked{border-color:#009775;background:#d8f7eb;color:#005242}
+figure img{width:100%;aspect-ratio:2.4;display:block;object-fit:cover}
+figcaption{display:flex;justify-content:space-between;gap:2px;padding:5px 7px;font:600 12px var(--mono)}
+figure b{position:absolute;left:6px;top:6px;background:#0c1c29da;color:white;padding:2px 6px;border-radius:4px;font-size:12px}
+.picked b{color:#002d22;background:var(--mint)}.label strong{font-size:15px}.label p,#count{color:var(--slate);font-size:13px;margin-top:3px}
+footer{padding:15px 0 24px;color:var(--slate);font-size:13px}
+#preview{background:#10202a;max-width:920px;margin:0 auto;color:white}
+#preview img{width:100%;max-height:65vh;object-fit:contain;display:block}#progress{padding:15px;text-align:center}
+#error{background:#fff2ec;padding:12px 16px;color:var(--red);margin-bottom:15px}
+@media(max-width:950px){.shell{grid-template-columns:1fr}.grid{min-height:200px}.legend{justify-content:center;gap:24px}#ranking{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.label{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}.rank{padding:14px}.rank .row{margin-bottom:4px}figcaption{flex-wrap:wrap}}
+@media(max-width:620px){.brand span,#count{display:none}.bar{gap:15px}.actions{gap:6px;flex-wrap:wrap}.stats{grid-template-columns:1fr 1fr;gap:10px}.tag{top:7px;left:6px;font-size:9px;padding:4px 5px}#refTag{left:calc(50% + 7px)}.rank{padding:12px 10px}.rank h2{font-size:16px}#ranking{grid-template-columns:repeat(5,1fr);gap:3px}.label{margin:6px 0}.label p{font-size:12px}figure img{aspect-ratio:1.05}figure b{font-size:10px;left:2px;top:2px;padding:1px 3px}figcaption{padding:4px 1px;font-size:10px;justify-content:center}figcaption span:first-child{display:none}button,select{font-size:13px;padding:9px 10px}#status{font-size:10px}.wrap{min-height:54px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#52f3bb" stroke-width="2.4" aria-hidden="true"><path d="M11 3H3v8m18-8h8v8M3 21v8h8m18-8v8h-8"/><path d="m5 20 8-9 5 5 5-4"/><circle cx="23" cy="12" r="3" fill="#52f3bb"/></svg>AnyLoc <span>Visual place recognition</span></div>
+<small id="status"></small>
+</div></header>
+<main>
+<div class="bar">
+<div><h1 id="title">Place recognition</h1><p class="sub" id="desc"></p></div>
+<div class="actions">
+<select id="choose" aria-label="Recorded query" hidden></select>
+<button id="next" hidden>Next query →</button>
+<button id="capture" hidden>Localize frame</button>
+<button id="back" hidden>← Camera</button>
+<button id="lines" aria-pressed="true" hidden>Hide matches</button>
+</div></div>
+<div id="error" role="alert" hidden></div>
+<div class="card" id="preview" hidden><img id="camera" alt="Current frame"><p id="progress" aria-live="polite"></p></div>
+<div id="result" hidden>
+<div class="shell">
+<div class="card">
+<div class="pair"><img id="query" alt="Query"><img id="ref" alt="Selected reference"><svg id="matches" viewBox="0 0 1280 360" preserveAspectRatio="none"></svg>
+<div class="tag" id="queryTag"></div><div class="tag" id="refTag"></div></div>
+<div class="stats">
+<div><small>Global rank</small><div class="val" id="rank"></div></div>
+<div><small id="metric">Inliers</small><div class="val" id="inliers"></div></div>
+<div><small id="measure">Position error</small><div class="val" id="distance"></div></div>
+<div><small id="threshold"></small><div class="val" id="outcome"></div></div>
+</div></div>
+<div class="card route">
+<div class="row"><h2>Reference map</h2><small id="mapSize"></small></div>
+<div class="grid"><svg id="map" viewBox="0 0 340 218" role="img" aria-label="Reference locations in local coordinates"></svg></div>
+<div class="legend"><span><b>●</b> Selected</span><span id="truth"><b>＋</b> Query</span><span id="previous"><b style="color:#ff9678">◆</b> Initial</span></div>
+</div></div>
+<div class="card rank"><div class="row"><h2>Candidate ranking</h2><span id="count"></span></div><div id="ranking"></div></div>
+</div>
+<footer id="note"></footer>
+</main>
+<script src="examples/campus/replay.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const text = (id, t) => $(id).textContent = t;
+const visible = (id, yes) => $(id).toggleAttribute("hidden", !yes);
+const demo = window.replay;
+const cfg = window.runtime || demo.config;
+const model = cfg.modelo.replace("dinov2_vit","DINOv2 ViT-").replace(/([sbgl])14$/,(_,l)=>l.toUpperCase()+"/14");
+const verifier = cfg.verificacion.replace("xfeat","XFeat").replace("sift","SIFT").replace("-fundamental"," · Fundamental").replace("-semejanza"," · Similarity");
+const hasVerifier = cfg.verificacion !== "none";
+let mapXY, current, busy=false, shown=0, showLines=true;
+const fileID = file => file.replace(/\.[^/.]+$/, "").replace(/^(db|query)-/,"");
+const imgPath = c => demo ? "examples/campus/db/"+c.image : "/db/"+c.db_index+".jpg";
+function add(parent, tag, value, cls) {
+  const el = document.createElement(tag);
+  if (value !== undefined) el.textContent=value;
+  if (cls) el.className=cls;
+  parent.append(el);
+  return el;
+}
+function svg(parent, tag, attrs) {
+  const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  parent.append(el);
+  return el;
+}
+function plot(r,best) {
+  const root=$("map");
+  root.replaceChildren();
+  const all=r.real ? [...mapXY,r.real] : mapXY;
+  const xs=all.map(p=>p[0]), ys=all.map(p=>p[1]);
+  const left=Math.min(...xs),right=Math.max(...xs),bottom=Math.min(...ys),top=Math.max(...ys);
+  const scale=Math.min(284/Math.max(right-left,1),174/Math.max(top-bottom,1));
+  const pt=([x,y])=>[170+(x-(left+right)/2)*scale,103-(y-(bottom+top)/2)*scale];
+  const points=mapXY.map(pt);
+  // Sparse example positions do not describe the full path between frames.
+  if(!demo && points.length>30)
+    svg(root,"polyline",{points:points.join(" "),stroke:"#6a889a","stroke-width":1.6,fill:"none"});
+  points.forEach(([cx,cy])=>svg(root,"circle",{cx,cy,r:points.length>30?2.2:4,fill:"#142936",stroke:"#a0b9c5","stroke-width":1.6}));
+  const initial=r.candidatos.find(c=>c.rank_before===1);
+  visible("previous",initial!==best);
+  if(initial!==best) {
+    const [x,y]=pt([initial.x,initial.y]);
+    svg(root,"rect",{x:x-5,y:y-5,width:10,height:10,fill:"#ff9678",transform:"rotate(45 "+x+" "+y+")"});
+  }
+  const [cx,cy]=pt([best.x,best.y]);
+  svg(root,"circle",{cx,cy,r:15,fill:"#52f3bb33",stroke:"#52f3bb","stroke-width":1});
+  svg(root,"circle",{cx,cy,r:8,fill:"#52f3bb",stroke:"#142936","stroke-width":2});
+  visible("truth",r.real);
+  if(r.real) {
+    const [x,y]=pt(r.real);
+    const d="M"+(x-6)+" "+y+"h12M"+x+" "+(y-6)+"v12";
+    for(const [stroke,width] of [["#142936",5],["#ffbf62",3]])svg(root,"path",{d,stroke,"stroke-width":width});
+  }
+  const meters=scale>7?1:scale>1?20:50;
+  svg(root,"path",{d:"M5 210h"+meters*scale,stroke:"#d9e6ed","stroke-width":2});
+  svg(root,"text",{x:6,y:203,fill:"#cfdee5","font-size":11}).textContent=meters+" m";
+}
+function overlay() {
+  visible("matches",showLines);
+  $("lines").setAttribute("aria-pressed",String(showLines));
+  text("lines",showLines?"Hide matches":"Show matches");
+}
+function drawPairs(pairs) {
+  const root=$("matches");
+  root.replaceChildren();
+  for (const [a,b,c,d] of pairs) {
+    const x1=a*640,y1=b*360,x2=640+c*640,y2=d*360;
+    svg(root,"line",{x1,y1,x2,y2,stroke:"#60ffc1","stroke-opacity":0.76,"stroke-width":1.35});
+    for(const [cx,cy] of [[x1,y1],[x2,y2]])svg(root,"circle",{cx,cy,r:3.5,stroke:"#103d32",fill:"#72ffca"});
+  }
+  visible("lines",pairs.length);
+  overlay();
+}
+function render(r) {
+  current=r;
+  const best=r.candidatos[0], before=[...r.candidatos].sort((a,b)=>a.rank_before-b.rank_before);
+  visible("preview",false);visible("result",true);visible("back",!demo);visible("capture",false);
+  text("title",demo?"Campus traversal":"Localization result");
+  text("queryTag","Query  /  "+fileID(r.consulta));
+  text("refTag","Selected  /  "+fileID(best.image));
+  $("query").src=demo?"examples/campus/query/"+r.consulta:"/captura/"+r.id+"_consulta.jpg";
+  $("ref").src=imgPath(best);
+  drawPairs(r.pairs);
+  text("rank","#"+best.rank_before+(hasVerifier?" → #1":""));
+  text("metric",hasVerifier?"Inliers":"Similarity");
+  text("inliers",hasVerifier?best.inliers:best.similarity.toFixed(3));
+  text("measure",r.real?"Position error":"Map position");
+  text("distance",r.real?best.error_m.toFixed(1)+" m":[best.x,best.y].map(v=>v.toFixed(1)).join(", "));
+  text("threshold",r.real?cfg.radio+" m radius":"Runtime");
+  text("outcome",r.real?(best.correcto?"Match":"Miss"):(r.ms.total/1000).toFixed(2)+" s");
+  $("outcome").className="val "+(r.real?best.correcto?"good":"miss":"");
+  plot(r,best);
+  const k=Math.min(cfg.n_show,before.length);
+  text("count","Top "+k+" of "+before.length+"    ·    Selected reference in green");
+  const ranks=$("ranking"); ranks.replaceChildren();
+  function row(label,caption,cs,after) {
+    const col=add(ranks,"div",undefined,"label");
+    add(col,"strong",label);add(col,"p",caption);
+    for(const c of cs.slice(0,k)) {
+      const f=add(ranks,"figure",undefined,c.db_index===best.db_index?"picked":"");
+      const img=add(f,"img");img.src=imgPath(c);img.alt=c.image;
+      f.title=c.image+(r.real?" · "+c.error_m+" m":"");
+      add(f,"b","#"+(after?c.rank:c.rank_before));
+      const cap=add(f,"figcaption");
+      add(cap,"span",fileID(c.image));
+      add(cap,"span",after?c.inliers+" pts":c.similarity.toFixed(3));
+    }
+    for(let i=k;i<5;i++)add(ranks,"div");
+  }
+  row("Global search","Cosine similarity",before,false);
+  if(hasVerifier)row("Re-ranked","Geometric inliers",r.candidatos,true);
+  const details=[];
+  if(r.real) details.push("Position error "+before[0].error_m.toFixed(1)+" → "+best.error_m.toFixed(1)+" m");
+  if(r.pairs.length)details.push(r.pairs.length+" of "+best.inliers+" inliers drawn");
+  if(hasVerifier&&best.inliers<cfg.debil)details.push("Weak geometric support");
+  if(!demo)details.push(Math.round(r.ms.total)+" ms inference");
+  if(demo)details.push("Saved CPU predictions · example subset");
+  text("note",details.join("   /   "));
+}
+$("lines").onclick=()=>{showLines=!showLines;overlay()};
+text("desc",[cfg.metodo,model,hasVerifier?verifier:"Global only"].join("   /   "));
+text("mapSize",cfg.n_mapa+" images");
+function err(msg){text("error",msg);visible("error",msg)}
+async function get(path,method="GET") {
+  const resp=await fetch(path,{method});
+  if(!resp.ok)throw new Error("Request failed ("+resp.status+")");
+  return resp.json();
+}
+function monitor() {
+  visible("preview",true);visible("result",false);visible("lines",false);visible("back",false);
+  visible("capture",true);$("capture").disabled=busy;
+  text("title",cfg.camera?"Camera preview":"Recorded traversal");
+  text("progress",busy?"Processing…":"Press Space or select Localize frame.");
+  text("note",current?"Last selection · "+current.candidatos[0].image:"");
+}
+async function capture(){
+  if(busy)return;
+  busy=true;monitor();err("");
+  try {await get("/capturar","POST")} catch(e){busy=false;monitor();err(e.message)}
+}
+let index=0, retries=0;
+function liveFrame(){
+  if($("preview").hidden || document.hidden || busy){setTimeout(liveFrame,300);return}
+  const pic=new Image();
+  pic.onload=()=>{if(!busy)$("camera").src=pic.src;retries=0;setTimeout(liveFrame,cfg.vivo_ms)};
+  pic.onerror=()=>{if(++retries>=3&&index+1<cfg.vivo.length){index++;retries=0}
+    text("progress","Waiting for source…");setTimeout(liveFrame,1200)};
+  pic.src=cfg.vivo[index]+"?t="+Date.now();
+}
+async function poll(){
+  try {
+    const state=await get("/estado.json");
+    err(state.error||"");
+    busy=state.ocupado;
+    if(busy){
+      monitor();
+      if(state.con_imagen)$("camera").src="/pendiente.jpg?id="+state.pendiente;
+      text("progress","Localizing · "+state.transcurrido.toFixed(1)+" s");
+    } else if(state.ultimo>shown){
+      render(await get("/captura/"+state.ultimo+".json"));shown=state.ultimo;
+    } else if(!$("preview").hidden && $("capture").disabled)monitor();
+  } catch(e){err("Local server unavailable · "+e.message)}
+  setTimeout(poll,400);
+}
+if(demo){
+  mapXY=demo.xy; text("status","Offline replay");
+  visible("choose",true);visible("next",true);
+  demo.cases.forEach((c,i)=>$("choose").add(new Option("Query "+fileID(c.consulta),i)));
+  $("choose").onchange=()=>render(demo.cases[$("choose").selectedIndex]);
+  $("next").onclick=()=>{$("choose").selectedIndex=($("choose").selectedIndex+1)%demo.cases.length;$("choose").onchange()};
+  render(demo.cases[0]);
+}else{
+  text("status",cfg.camera?"Live camera":"Local inference");
+  text("back",cfg.camera?"← Camera":"← Next frame");
+  $("capture").onclick=capture;$("back").onclick=monitor;
+  get("/mapa.json").then(m=>{mapXY=m.xy;monitor();poll();liveFrame()}).catch(e=>err(e.message));
+}
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("button,select")||e.code!=="Space"||e.repeat)return;
+  e.preventDefault();
+  if(demo)$("next").click();else if(!$("preview").hidden)capture();else monitor();
+});
+</script></body></html>

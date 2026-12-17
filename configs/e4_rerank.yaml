@@ -1,0 +1,30 @@
+# E4. Re-ranking por verificación geométrica de los 10 primeros candidatos
+# de cada método. Necesita los rankings que dejan E2 (baselines) y
+# E3 (las configuraciones de DINOv2) en results/rankings.
+name: e4_rerank
+datasets: [gardens, baidu]
+eval_resize: {gardens: native, baidu: 480x640}
+rankings:
+  - vitg14_vlad_L31-value_K128      # candidata 1 para el Panther
+  - vitg14_vlad_L35-value_K32       # candidata 2 para el Panther
+  - vitg14_vlad_L31-value_K32       # configuración del paper
+  - vitg14_cls
+  - sift_bovw_K1024
+  - sift_vlad_K64
+verifiers: [sift-semejanza, sift-fundamental, xfeat-fundamental]
+top_n: 10
+# 0 reordena solo por inliers. 15 es el umbral con que el nodo acepta una
+# localización (min_inliers de place_recognition.yaml): bajo eso la
+# verificación no cuenta y queda el orden del descriptor global.
+min_inliers: [0, 15]
+max_kp: 2000
+params:
+  ratio: 0.75             # prueba de Lowe
+  xfeat_min_sim: 0.82     # valor por defecto de XFeat.match
+  sim_tries: 100          # hipótesis de semejanza
+  sim_thresh_px: 30.0
+  fund_thresh_px: 3.0
+  fund_max_iters: 2000
+  seed: 0
+workers: 8
+n_figures: 3

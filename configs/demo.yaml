@@ -1,0 +1,18 @@
+# Small CPU example. Full benchmark settings live in the other presets.
+methods: [anyloc, cls, vlad-sift, bovw]
+local: [xfeat, sift]
+model: dinov2_vits14
+layer: 9
+facet: value
+num_clusters: 8
+sift_vlad_clusters: 16
+bovw_words: 128
+resize: 322x574
+vocab_resize: 224x392
+max_kp: 1200
+batch_size: 2
+num_workers: 0
+device: cpu
+kmeans:
+  n_init: 2
+  max_iter: 40
