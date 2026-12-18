@@ -1,10 +1,14 @@
-# AnyLoc · Reconocimiento visual de lugares para robots móviles
+# AnyLoc para robots móviles · Reproducción independiente y extensiones
 
 [English](README.md) · [Experimentos](docs/experiments.md) · [Resultados](docs/results.md) · [Rutas propias](docs/usage.md) · [ROS 2](ros2/README.md)
 
-¿Puede un robot reconocer el lugar donde está a partir de una sola foto tomada otro día? Este proyecto busca la imagen más parecida en un mapa, verifica sus correspondencias geométricas y devuelve la posición de la referencia elegida.
+Nikhil Keetha y sus colaboradores propusieron **AnyLoc** en [*AnyLoc: Towards Universal Visual Place Recognition*](https://arxiv.org/abs/2308.00688). Este proyecto es mi reproducción independiente y no oficial de la variante DINOv2–VLAD. Los autores mantienen la [implementación oficial](https://github.com/AnyLoc/AnyLoc).
 
-Reimplementé el método de [AnyLoc](https://arxiv.org/abs/2308.00688) desde cero sobre DINOv2 preentrenado. Añadí verificación geométrica, una interfaz web y nodos de ROS 2. Evalué la solución con conjuntos públicos y recorridos de un Husarion Panther equipado con una ZED X.
+¿Puede un robot reconocer un lugar que visitó otro día? A partir de una sola foto, el sistema busca en un mapa de imágenes de referencia y devuelve la posición de la imagen elegida.
+
+- **Qué reproduje.** Usé DINOv2 preentrenado con sus pesos fijos. Implementé desde cero la extracción de características de los parches, el aprendizaje del vocabulario visual, la agregación VLAD y la búsqueda por coseno.
+- **Qué optimicé.** Proceso el k-means esférico por bloques y calculo VLAD por lotes a partir de sumas y conteos por centro. Cuando solo necesito descriptores de parches, detengo DINOv2 en el último bloque solicitado. Así reduzco la memoria intermedia y evito cálculos innecesarios.
+- **Qué añadí.** Reordeno los diez primeros candidatos mediante correspondencias SIFT o XFeat y verificación geométrica. También desarrollé una interfaz web y nodos de ROS 2. Evalué el sistema con conjuntos públicos y dos recorridos de un Husarion Panther equipado con una ZED X.
 
 ![Consultas desde el Panther con candidatos, posición y correspondencias geométricas](docs/media/walkthrough.gif)
 
@@ -53,9 +57,17 @@ La verificación geométrica puede corregir el ranking cuando ya hay una referen
 2. [K-means esférico](vpr/kmeans.py) por bloques con inicialización k-means++ y reinicios.
 3. [VLAD](vpr/vlad.py) por sumas y conteos. Se evita construir todas las restas entre parches y centros.
 4. [Búsqueda por coseno y Recall@N](vpr/retrieval.py), con [BoVW y VLAD-SIFT](vpr/baselines.py) como alternativas clásicas.
-5. [Reordenamiento](vpr/rerank.py) por correspondencias SIFT o XFeat compatibles con una semejanza o una matriz fundamental.
+5. [Reordenamiento](vpr/rerank.py) por correspondencias geométricas. Con SIFT se estima una semejanza o una matriz fundamental. Con XFeat se usa la matriz fundamental.
 6. [Localización](vpr/localizer.py) compartida entre la [interfaz web](vpr/demo.py), la evaluación y [ROS 2](ros2/README.md).
 
 Puedes evaluar la muestra con `python -m vpr.localizer eval --map maps/demo.pt --route examples/campus --device cpu`. Para las pruebas usa `python -m pip install -r requirements-dev.txt` y `python -m pytest -q`.
 
-**Autoría.** Sebastián Calderón. Implementación independiente del método publicado por Keetha et al. La prueba de razón y el RANSAC de semejanza adaptan trabajo previo de emparejamiento de imágenes. [DINOv2](https://github.com/facebookresearch/dinov2) y [XFeat](https://github.com/verlab/accelerated_features) se utilizan preentrenados. OpenCV proporciona SIFT y la estimación robusta de la matriz fundamental. Los pesos, el código de los modelos y las imágenes de los conjuntos públicos se obtienen por separado.
+## Autoría y licencias
+
+**Método original.** Nikhil Keetha, Avneesh Mishra, Jay Karhade, Krishna Murthy Jatavallabhula, Sebastian Scherer, Madhava Krishna y Sourav Garg, [*AnyLoc: Towards Universal Visual Place Recognition*](https://doi.org/10.1109/LRA.2023.3343602), *IEEE Robotics and Automation Letters*, 9(2), 1286–1293. Los autores publican su [código de referencia bajo BSD-3-Clause](https://github.com/AnyLoc/AnyLoc/blob/main/LICENSE).
+
+**Implementación y extensiones de Sebastián Calderón.** El proyecto funciona sin incluir ni requerir el código fuente oficial de AnyLoc. Adapté la prueba de razón y el RANSAC de semejanza de un trabajo previo de emparejamiento de imágenes. Los [resultados](docs/results.md) corresponden a mediciones de este proyecto. La referencia a los autores de AnyLoc reconoce su trabajo sin implicar afiliación ni respaldo.
+
+**Alcance de las licencias.** Este repositorio no tiene una licencia general. El [paquete de ROS 2](ros2/vpr_ros/package.xml) declara BSD-3-Clause en sus metadatos. Las imágenes de muestra y las capturas de pantalla proceden de la [demostración con el Panther](examples/campus/README.md).
+
+**Componentes externos.** El [instalador](scripts/models.sh) descarga las implementaciones de los modelos por separado. Los [modelos estándar de DINOv2 y sus pesos](https://github.com/facebookresearch/dinov2/tree/7764ea0f912e53c92e82eb78a2a1631e92725fc8#license) usados aquí y el [repositorio de XFeat](https://github.com/verlab/accelerated_features/blob/e92685f57f8318b18725c5c8c0bd28c7fe188d9a/LICENSE) utilizan Apache-2.0. [OpenCV](https://opencv.org/license/) proporciona SIFT y la estimación robusta de la matriz fundamental. Cada [conjunto de evaluación](docs/experiments.md#data-layout) se obtiene por separado según las condiciones de su proveedor.
